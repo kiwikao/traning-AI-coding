@@ -1,0 +1,2447 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>專案進度甘特圖追蹤器 (Gantt Project Tracker)</title>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --surface: #ffffff;
+    --surface-2: #f9fafc;
+    --text: #182032;
+    --text-muted: #5c687d;
+    --border: #dfe5ef;
+    --border-strong: #c8d2e3;
+    --primary: #3b5bdb;
+    --primary-hover: #2f4ac0;
+    --primary-soft: #eef2ff;
+    --green: #16a34a;
+    --green-bg: #dcfce7;
+    --green-border: #86efac;
+    --amber: #d97706;
+    --amber-bg: #fef3c7;
+    --amber-border: #fcd34d;
+    --red: #dc2626;
+    --red-bg: #fee2e2;
+    --red-border: #fca5a5;
+    --done: #0284c7;
+    --done-bg: #e0f2fe;
+    --done-border: #7dd3fc;
+    --weekend-bg: #f7f9fc;
+    --today-line: #ef4444;
+    --row-h: 46px;
+    --left-w: 440px;
+    --day-w: 36px;
+    --radius: 10px;
+    --shadow-sm: 0 1px 2px rgba(24, 32, 50, 0.05);
+    --shadow-md: 0 8px 24px rgba(24, 32, 50, 0.12);
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+
+  .app-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 20px;
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .header-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .brand-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .brand-badge {
+    background: var(--primary);
+    color: #fff;
+    font-weight: 700;
+    font-size: 13px;
+    padding: 5px 10px;
+    border-radius: 7px;
+    letter-spacing: 0.4px;
+  }
+
+  .project-title-input {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+    border: 1px solid transparent;
+    background: transparent;
+    padding: 4px 8px;
+    border-radius: 6px;
+    min-width: 240px;
+  }
+
+  .project-title-input:hover,
+  .project-title-input:focus {
+    border-color: var(--border-strong);
+    background: var(--surface-2);
+    outline: none;
+  }
+
+  .save-status {
+    font-size: 12px;
+    color: var(--text-muted);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    padding: 3px 9px;
+    border-radius: 999px;
+  }
+
+  .toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  button,
+  select,
+  input[type="text"],
+  input[type="date"],
+  input[type="number"],
+  textarea {
+    font-family: inherit;
+    font-size: 13px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+
+  .btn:hover {
+    background: var(--surface-2);
+    border-color: #aebbd1;
+  }
+
+  .btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: #fff;
+  }
+
+  .btn-primary:hover {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+  }
+
+  .btn-danger-soft {
+    color: var(--red);
+    border-color: var(--red-border);
+    background: #fff8f8;
+  }
+
+  .btn-danger-soft:hover {
+    background: var(--red-bg);
+  }
+
+  .btn-warn-soft {
+    color: #92400e;
+    border-color: var(--amber-border);
+    background: #fffbeb;
+  }
+
+  .btn-warn-soft:hover {
+    background: var(--amber-bg);
+  }
+
+  .btn-sm {
+    padding: 4px 8px;
+    font-size: 12px;
+    border-radius: 6px;
+  }
+
+  .main-container {
+    max-width: 1680px;
+    margin: 0 auto;
+    padding: 16px 20px 36px;
+  }
+
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(140px, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  @media (max-width: 1200px) {
+    .kpi-grid {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .kpi-grid {
+      grid-template-columns: repeat(2, 1fr);
+    }
+  }
+
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 11px 14px;
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.15s ease;
+  }
+
+  .kpi-card:hover {
+    transform: translateY(-1px);
+    border-color: var(--border-strong);
+  }
+
+  .kpi-card.active-filter {
+    border-color: var(--primary);
+    box-shadow: 0 0 0 2px rgba(59, 91, 219, 0.16);
+  }
+
+  .kpi-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .kpi-value {
+    font-size: 22px;
+    font-weight: 700;
+    margin-top: 3px;
+  }
+
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .controls-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 11px 14px;
+    margin-bottom: 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    box-shadow: var(--shadow-sm);
+  }
+
+  .filter-group,
+  .timeline-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .input-control,
+  .select-control {
+    border: 1px solid var(--border-strong);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 7px;
+    padding: 6px 10px;
+  }
+
+  .input-control:focus,
+  .select-control:focus {
+    outline: none;
+    border-color: var(--primary);
+  }
+
+  .segmented {
+    display: inline-flex;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--surface-2);
+  }
+
+  .segmented button {
+    border: none;
+    background: transparent;
+    padding: 6px 11px;
+    font-weight: 600;
+    font-size: 12px;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .segmented button.active {
+    background: var(--primary);
+    color: #fff;
+  }
+
+  .alert-banner {
+    background: #fff5f5;
+    border: 1px solid var(--red-border);
+    color: #991b1b;
+    border-radius: var(--radius);
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    display: none;
+  }
+
+  .alert-banner.visible {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .gantt-capture-area {
+    background: var(--surface);
+  }
+
+  .gantt-wrapper {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+    display: flex;
+  }
+
+  .left-pane {
+    width: var(--left-w);
+    min-width: 320px;
+    max-width: 60vw;
+    flex-shrink: 0;
+    border-right: 2px solid var(--border-strong);
+    background: var(--surface);
+    z-index: 5;
+  }
+
+  .left-header {
+    height: 58px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border-strong);
+    display: grid;
+    grid-template-columns: 1fr 88px 82px 74px;
+    align-items: center;
+    padding: 0 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+
+  .phase-row {
+    height: 34px;
+    background: #eef2f8;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #263248;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .phase-row:hover {
+    background: #e3e9f4;
+  }
+
+  .task-row-left {
+    height: var(--row-h);
+    border-bottom: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: 1fr 88px 82px 74px;
+    align-items: center;
+    padding: 0 10px;
+    gap: 4px;
+    background: var(--surface);
+    transition: background 0.12s ease;
+  }
+
+  .task-row-left:hover {
+    background: #f8faff;
+  }
+
+  .task-title-cell {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding-right: 4px;
+  }
+
+  .task-name-line {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .milestone-diamond {
+    color: #7c3aed;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  .task-meta-line {
+    font-size: 11px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .assignee-cell {
+    font-size: 12px;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .rag-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 3px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    border: 1px solid transparent;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  .rag-green {
+    background: var(--green-bg);
+    color: #166534;
+    border-color: var(--green-border);
+  }
+
+  .rag-amber {
+    background: var(--amber-bg);
+    color: #92400e;
+    border-color: var(--amber-border);
+  }
+
+  .rag-red {
+    background: var(--red-bg);
+    color: #991b1b;
+    border-color: var(--red-border);
+  }
+
+  .rag-done {
+    background: var(--done-bg);
+    color: #075985;
+    border-color: var(--done-border);
+  }
+
+  .row-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 3px;
+  }
+
+  .icon-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 5px;
+    font-size: 13px;
+    line-height: 1;
+  }
+
+  .icon-btn:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  .icon-btn.del:hover {
+    background: var(--red-bg);
+    color: var(--red);
+  }
+
+  .right-pane {
+    flex: 1;
+    overflow-x: auto;
+    position: relative;
+    background: var(--surface);
+  }
+
+  .timeline-canvas {
+    position: relative;
+    min-height: 100%;
+  }
+
+  .timeline-header {
+    height: 58px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border-strong);
+    position: relative;
+    user-select: none;
+  }
+
+  .top-tier {
+    height: 28px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+  }
+
+  .top-tier-cell {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    padding-left: 8px;
+    border-right: 1px solid var(--border);
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .bottom-tier {
+    height: 30px;
+    position: relative;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .bottom-tier-cell {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-right: 1px solid #edf1f7;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .bottom-tier-cell.weekend {
+    background: var(--weekend-bg);
+  }
+
+  .bottom-tier-cell.today-col {
+    background: #fef2f2;
+    color: var(--red);
+    font-weight: 700;
+  }
+
+  .grid-body {
+    position: relative;
+  }
+
+  .grid-bg-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .grid-col-bg {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border-right: 1px solid #f0f3f8;
+  }
+
+  .grid-col-bg.weekend {
+    background: var(--weekend-bg);
+  }
+
+  .today-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: var(--today-line);
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  .today-tag {
+    position: absolute;
+    top: 2px;
+    left: -18px;
+    background: var(--today-line);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    white-space: nowrap;
+  }
+
+  .phase-band-right {
+    height: 34px;
+    background: rgba(238, 242, 248, 0.65);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .task-lane-right {
+    height: var(--row-h);
+    border-bottom: 1px solid var(--border);
+    position: relative;
+  }
+
+  .gantt-bar {
+    position: absolute;
+    top: 9px;
+    height: 28px;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: grab;
+    user-select: none;
+    box-shadow: 0 2px 5px rgba(15, 23, 42, 0.14);
+    z-index: 3;
+    overflow: hidden;
+    min-width: 18px;
+  }
+
+  .gantt-bar:active {
+    cursor: grabbing;
+  }
+
+  .gantt-bar.rag-green {
+    background: linear-gradient(90deg, #16a34a, #22c55e);
+  }
+
+  .gantt-bar.rag-amber {
+    background: linear-gradient(90deg, #d97706, #f59e0b);
+  }
+
+  .gantt-bar.rag-red {
+    background: linear-gradient(90deg, #dc2626, #ef4444);
+  }
+
+  .gantt-bar.rag-done {
+    background: linear-gradient(90deg, #0284c7, #0ea5e9);
+  }
+
+  .gantt-bar-progress {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.16);
+    pointer-events: none;
+  }
+
+  .gantt-bar-label {
+    position: relative;
+    z-index: 2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+  }
+
+  .resize-handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 7px;
+    cursor: ew-resize;
+    z-index: 4;
+  }
+
+  .resize-handle.left {
+    left: 0;
+  }
+
+  .resize-handle.right {
+    right: 0;
+  }
+
+  .resize-handle:hover {
+    background: rgba(255, 255, 255, 0.45);
+  }
+
+  .milestone-node {
+    position: absolute;
+    top: 11px;
+    width: 24px;
+    height: 24px;
+    transform: rotate(45deg);
+    border-radius: 5px;
+    z-index: 3;
+    cursor: grab;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+    border: 2px solid #fff;
+  }
+
+  .milestone-node.rag-green { background: #16a34a; }
+  .milestone-node.rag-amber { background: #d97706; }
+  .milestone-node.rag-red { background: #dc2626; }
+  .milestone-node.rag-done { background: #0284c7; }
+
+  .milestone-label {
+    position: absolute;
+    top: 12px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 3;
+  }
+
+  .dep-svg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .legend-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 10px 14px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .legend-items {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .empty-state {
+    padding: 44px 20px;
+    text-align: center;
+    color: var(--text-muted);
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.48);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 60;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal-card {
+    background: var(--surface);
+    border-radius: 12px;
+    width: 100%;
+    max-width: 620px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: var(--shadow-md);
+    border: 1px solid var(--border);
+  }
+
+  .modal-header {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-weight: 700;
+    font-size: 16px;
+  }
+
+  .modal-body {
+    padding: 16px 18px;
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  @media (max-width: 560px) {
+    .form-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .form-field {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .form-field.full {
+    grid-column: 1 / -1;
+  }
+
+  .form-field label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #334155;
+  }
+
+  .modal-footer {
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    background: var(--surface-2);
+  }
+
+  .report-box {
+    width: 100%;
+    min-height: 300px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12.5px;
+    line-height: 1.55;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: #f8fafc;
+    color: var(--text);
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #182032;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: var(--shadow-md);
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.2s ease;
+    pointer-events: none;
+    z-index: 80;
+  }
+
+  .toast.show {
+    opacity: 1;
+    transform: translateY(0);
+  }
+</style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-top">
+      <div class="brand-group">
+        <span class="brand-badge">PM GANTT</span>
+        <input id="projectTitleInput" class="project-title-input" type="text" value="新世代會員平台與 API 升級專案" title="點擊修改專案名稱" />
+        <span id="saveStatus" class="save-status">已自動儲存至本機</span>
+      </div>
+
+      <div class="toolbar-actions">
+        <button id="addTaskBtn" class="btn btn-primary">＋ 新增任務</button>
+        <button id="reportBtn" class="btn btn-warn-soft">📄 週報摘要</button>
+        <button id="downloadPngBtn" class="btn">🖼️ 下載甘特圖 (PNG)</button>
+        <button id="exportCsvBtn" class="btn">匯出 CSV</button>
+        <button id="exportJsonBtn" class="btn">匯出 JSON</button>
+        <button id="importBtn" class="btn">匯入</button>
+        <input id="importFileInput" type="file" accept=".json,.csv" style="display:none" />
+        <button id="loadSampleBtn" class="btn">載入範例</button>
+        <button id="clearAllBtn" class="btn btn-danger-soft">清空</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-container">
+    <section class="kpi-grid" id="kpiGrid">
+      <div class="kpi-card" data-filter-rag="ALL">
+        <div class="kpi-label"><span>總任務數</span><span>全部</span></div>
+        <div class="kpi-value" id="kpiTotal">0</div>
+        <div class="kpi-sub" id="kpiMilestones">含 0 個里程碑</div>
+      </div>
+      <div class="kpi-card" data-filter-rag="GREEN">
+        <div class="kpi-label"><span>綠燈（進度順利）</span><span style="color:var(--green)">●</span></div>
+        <div class="kpi-value" id="kpiGreen" style="color:var(--green)">0</div>
+        <div class="kpi-sub">依排程穩健推進</div>
+      </div>
+      <div class="kpi-card" data-filter-rag="AMBER">
+        <div class="kpi-label"><span>黃燈（進度留意）</span><span style="color:var(--amber)">●</span></div>
+        <div class="kpi-value" id="kpiAmber" style="color:var(--amber)">0</div>
+        <div class="kpi-sub">有潛在風險需關注</div>
+      </div>
+      <div class="kpi-card" data-filter-rag="RED">
+        <div class="kpi-label"><span>紅燈（警示延誤）</span><span style="color:var(--red)">●</span></div>
+        <div class="kpi-value" id="kpiRed" style="color:var(--red)">0</div>
+        <div class="kpi-sub">需 PM 介入或資源協調</div>
+      </div>
+      <div class="kpi-card" data-filter-rag="DONE">
+        <div class="kpi-label"><span>已完成</span><span style="color:var(--done)">●</span></div>
+        <div class="kpi-value" id="kpiDone" style="color:var(--done)">0</div>
+        <div class="kpi-sub">已驗收或結案項目</div>
+      </div>
+      <div class="kpi-card" data-filter-rag="OVERDUE">
+        <div class="kpi-label"><span>逾期未完成</span><span>⚠️</span></div>
+        <div class="kpi-value" id="kpiOverdue" style="color:#b91c1c">0</div>
+        <div class="kpi-sub" id="kpiAvgProgress">平均完成度 0%</div>
+      </div>
+    </section>
+
+    <section id="conflictBanner" class="alert-banner">
+      <div id="conflictListText"></div>
+      <button class="btn btn-sm" id="dismissConflictBtn">知道了</button>
+    </section>
+
+    <section class="controls-bar">
+      <div class="filter-group">
+        <input id="searchInput" class="input-control" type="text" placeholder="搜尋任務、負責人或備註..." style="width:210px;" />
+        <select id="phaseFilter" class="select-control">
+          <option value="ALL">所有階段 (Phase)</option>
+        </select>
+        <select id="ragFilter" class="select-control">
+          <option value="ALL">所有燈號狀態</option>
+          <option value="GREEN">🟢 綠燈 — 順利</option>
+          <option value="AMBER">🟡 黃燈 — 留意</option>
+          <option value="RED">🔴 紅燈 — 警示</option>
+          <option value="DONE">🔵 已完成</option>
+          <option value="OVERDUE">⚠️ 逾期未完成</option>
+        </select>
+        <select id="sortSelect" class="select-control">
+          <option value="order">排序：預設群組順序</option>
+          <option value="startAsc">排序：開始日期（舊→新）</option>
+          <option value="endAsc">排序：結束日期（近→遠）</option>
+          <option value="ragPriority">排序：燈號緊急度（紅→黃→綠→完成）</option>
+          <option value="progressAsc">排序：完成度（低→高）</option>
+        </select>
+        <button id="resetFilterBtn" class="btn btn-sm">重設篩選</button>
+      </div>
+
+      <div class="timeline-controls">
+        <div class="segmented" id="scaleSegmented">
+          <button data-scale="day" class="active">日</button>
+          <button data-scale="week">週</button>
+          <button data-scale="month">月</button>
+        </div>
+        <button id="zoomOutBtn" class="btn btn-sm" title="縮小單日寬度">－</button>
+        <span id="zoomLabel" style="font-size:12px; font-weight:700; min-width:54px; text-align:center;">36px/天</span>
+        <button id="zoomInBtn" class="btn btn-sm" title="放大單日寬度">＋</button>
+        <button id="fitRangeBtn" class="btn btn-sm">適配區間</button>
+        <button id="prevPeriodBtn" class="btn btn-sm">◀ 上一期</button>
+        <button id="todayBtn" class="btn btn-sm btn-primary">今天</button>
+        <button id="nextPeriodBtn" class="btn btn-sm">下一期 ▶</button>
+      </div>
+    </section>
+
+    <div id="ganttCaptureArea" class="gantt-capture-area">
+      <section class="gantt-wrapper" id="ganttWrapper">
+        <div class="left-pane" id="leftPane">
+          <div class="left-header">
+            <div>任務項目 / 階段</div>
+            <div>負責人</div>
+            <div>燈號</div>
+            <div style="text-align:right;">操作</div>
+          </div>
+          <div id="leftRowsContainer"></div>
+        </div>
+
+        <div class="right-pane" id="rightPane">
+          <div class="timeline-canvas" id="timelineCanvas">
+            <div class="timeline-header" id="timelineHeader">
+              <div class="top-tier" id="topTier"></div>
+              <div class="bottom-tier" id="bottomTier"></div>
+            </div>
+            <div class="grid-body" id="gridBody">
+              <div class="grid-bg-layer" id="gridBgLayer"></div>
+              <svg class="dep-svg" id="depSvg"></svg>
+              <div id="rightRowsContainer"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="legend-bar">
+      <div class="legend-items">
+        <span><strong>燈號說明（點擊列表燈號可快速切換）：</strong></span>
+        <span class="rag-pill rag-green">🟢 綠燈：進度順利</span>
+        <span class="rag-pill rag-amber">🟡 黃燈：留意風險</span>
+        <span class="rag-pill rag-red">🔴 紅燈：警示延誤</span>
+        <span class="rag-pill rag-done">🔵 已完成</span>
+        <span><strong style="color:#7c3aed;">◆</strong> 關鍵里程碑</span>
+        <span><strong style="color:var(--today-line);">│</strong> 今日基準線</span>
+      </div>
+      <div>💡 提示：在甘特圖色塊上「拖曳移動」可改期，「拖曳左右邊緣」可調整起訖日。</div>
+    </section>
+  </main>
+
+  <!-- Task Modal -->
+  <div class="modal-backdrop" id="taskModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span id="taskModalTitle">新增任務項目</span>
+        <button class="icon-btn" id="closeTaskModalBtn">✕</button>
+      </div>
+      <form id="taskForm">
+        <div class="modal-body">
+          <div class="form-grid">
+            <div class="form-field full">
+              <label for="taskName">任務名稱 *</label>
+              <input id="taskName" class="input-control" type="text" required placeholder="例如：API 閘道效能壓力測試與調校" />
+            </div>
+
+            <div class="form-field">
+              <label for="taskPhase">群組 / 專案階段 (Phase)</label>
+              <input id="taskPhase" class="input-control" type="text" list="phaseSuggestions" placeholder="例如：02. 核心開發" />
+              <datalist id="phaseSuggestions">
+                <option value="01. 需求與規劃"></option>
+                <option value="02. 核心開發"></option>
+                <option value="03. 系統測試與 UAT"></option>
+                <option value="04. 上線與維運交接"></option>
+              </datalist>
+            </div>
+
+            <div class="form-field">
+              <label for="taskAssignee">負責人 (Assignee)</label>
+              <input id="taskAssignee" class="input-control" type="text" placeholder="例如：林志豪 (Tech Lead)" />
+            </div>
+
+            <div class="form-field">
+              <label for="taskStart">開始日期 *</label>
+              <input id="taskStart" class="input-control" type="date" required />
+            </div>
+
+            <div class="form-field">
+              <label for="taskEnd">結束日期 *</label>
+              <input id="taskEnd" class="input-control" type="date" required />
+            </div>
+
+            <div class="form-field">
+              <label for="taskRag">進度燈號狀態 (RAG)</label>
+              <select id="taskRag" class="select-control">
+                <option value="GREEN">🟢 綠燈 — 進度順利 (On Track)</option>
+                <option value="AMBER">🟡 黃燈 — 進度留意 (At Risk / Watch)</option>
+                <option value="RED">🔴 紅燈 — 警示延誤 (Off Track / Blocked)</option>
+                <option value="DONE">🔵 已完成 (Completed)</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label for="taskProgress">完成度：<span id="progressValueLabel">0%</span></label>
+              <input id="taskProgress" type="range" min="0" max="100" step="5" value="0" />
+            </div>
+
+            <div class="form-field">
+              <label for="taskPredecessor">前置任務 (Predecessor，選填)</label>
+              <select id="taskPredecessor" class="select-control"></select>
+            </div>
+
+            <div class="form-field" style="justify-content:flex-end; padding-bottom:4px;">
+              <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                <input id="taskMilestone" type="checkbox" />
+                <span>標記為關鍵里程碑 (Milestone ◆)</span>
+              </label>
+            </div>
+
+            <div class="form-field full">
+              <label for="taskNotes">備註 / 阻礙說明 / 待決事項</label>
+              <textarea id="taskNotes" class="input-control" rows="3" placeholder="記錄目前進度、紅燈原因、跨部門相依或需 PM 協助事項..."></textarea>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn" id="cancelTaskModalBtn">取消</button>
+          <button type="submit" class="btn btn-primary">儲存任務</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Weekly Report Modal -->
+  <div class="modal-backdrop" id="reportModal">
+    <div class="modal-card" style="max-width:720px;">
+      <div class="modal-header">
+        <span>專案進度週報摘要（一鍵複製）</span>
+        <button class="icon-btn" id="closeReportModalBtn">✕</button>
+      </div>
+      <div class="modal-body">
+        <textarea id="reportTextarea" class="report-box" readonly></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn" id="closeReportModalBtn2">關閉</button>
+        <button type="button" class="btn btn-primary" id="copyReportBtn">複製週報內容</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "pm_gantt_tracker_v1";
+    const MS_PER_DAY = 86400000;
+
+    function todayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function addDaysISO(iso, days) {
+      const [y, m, d] = iso.split("-").map(Number);
+      const dt = new Date(Date.UTC(y, m - 1, d + days));
+      return dt.toISOString().slice(0, 10);
+    }
+
+    function diffDaysISO(startIso, endIso) {
+      const [sy, sm, sd] = startIso.split("-").map(Number);
+      const [ey, em, ed] = endIso.split("-").map(Number);
+      const u1 = Date.UTC(sy, sm - 1, sd);
+      const u2 = Date.UTC(ey, em - 1, ed);
+      return Math.round((u2 - u1) / MS_PER_DAY);
+    }
+
+    function parseUTCDate(iso) {
+      const [y, m, d] = iso.split("-").map(Number);
+      return new Date(Date.UTC(y, m - 1, d));
+    }
+
+    function formatShortDate(iso) {
+      return iso.slice(5).replace("-", "/");
+    }
+
+    function isWeekendISO(iso) {
+      const day = parseUTCDate(iso).getUTCDay();
+      return day === 0 || day === 6;
+    }
+
+    function createSampleData() {
+      const base = todayISO();
+      return {
+        projectTitle: "新世代會員平台與 API 升級專案",
+        scale: "day",
+        dayWidth: 36,
+        viewStart: addDaysISO(base, -7),
+        viewEnd: addDaysISO(base, 35),
+        tasks: [
+          {
+            id: "t-1",
+            phase: "01. 需求與規劃",
+            name: "利害關係人訪談與需求規格書 (SRS) 定案",
+            assignee: "陳雅婷 (PM)",
+            start: addDaysISO(base, -12),
+            end: addDaysISO(base, -4),
+            rag: "DONE",
+            progress: 100,
+            milestone: false,
+            predecessorId: "",
+            notes: "已完成跨部門需求確認並簽核。"
+          },
+          {
+            id: "t-2",
+            phase: "01. 需求與規劃",
+            name: "系統架構設計與 Scope 凍結審查",
+            assignee: "林志豪 (Tech Lead)",
+            start: addDaysISO(base, -3),
+            end: addDaysISO(base, -3),
+            rag: "DONE",
+            progress: 100,
+            milestone: true,
+            predecessorId: "t-1",
+            notes: "架構评审通過，進入核心開發階段。"
+          },
+          {
+            id: "t-3",
+            phase: "02. 核心開發",
+            name: "SSO 單一登入與權限中心服務開發",
+            assignee: "張家豪",
+            start: addDaysISO(base, -2),
+            end: addDaysISO(base, 7),
+            rag: "GREEN",
+            progress: 65,
+            milestone: false,
+            predecessorId: "t-2",
+            notes: "OAuth2 流程已完成，進行單元測試中。"
+          },
+          {
+            id: "t-4",
+            phase: "02. 核心開發",
+            name: "舊版會員資料遷移腳本與清洗驗證",
+            assignee: "吳佩珊",
+            start: addDaysISO(base, -1),
+            end: addDaysISO(base, 9),
+            rag: "RED",
+            progress: 30,
+            milestone: false,
+            predecessorId: "t-2",
+            notes: "紅燈警示：舊資料庫有約 4.2 萬筆重複手機號碼需制定合併規則，已約資安與客服確認。"
+          },
+          {
+            id: "t-5",
+            phase: "02. 核心開發",
+            name: "API 閘道限流機制與金流串接",
+            assignee: "林志豪 (Tech Lead)",
+            start: addDaysISO(base, 3),
+            end: addDaysISO(base, 14),
+            rag: "AMBER",
+            progress: 40,
+            milestone: false,
+            predecessorId: "t-3",
+            notes: "第三方金流沙箱測試環境回應偶爾逾時，持續追蹤廠商。"
+          },
+          {
+            id: "t-6",
+            phase: "03. 系統測試與 UAT",
+            name: "整合測試、效能壓測與資安弱點掃描",
+            assignee: "周冠宇 (QA)",
+            start: addDaysISO(base, 12),
+            end: addDaysISO(base, 21),
+            rag: "GREEN",
+            progress: 10,
+            milestone: false,
+            predecessorId: "t-5",
+            notes: "已備妥壓測腳本與測試帳號。"
+          },
+          {
+            id: "t-7",
+            phase: "03. 系統測試與 UAT",
+            name: "UAT 業務驗收與上線 Go/No-Go 決策會",
+            assignee: "陳雅婷 (PM)",
+            start: addDaysISO(base, 22),
+            end: addDaysISO(base, 22),
+            rag: "AMBER",
+            progress: 0,
+            milestone: true,
+            predecessorId: "t-6",
+            notes: "需視資料清洗進度確認是否維持原時程。"
+          },
+          {
+            id: "t-8",
+            phase: "04. 上線與維運交接",
+            name: "正式環境灰度發布與值班手冊交接",
+            assignee: "林志豪 (Tech Lead)",
+            start: addDaysISO(base, 24),
+            end: addDaysISO(base, 29),
+            rag: "GREEN",
+            progress: 0,
+            milestone: false,
+            predecessorId: "t-7",
+            notes: "預計採分批切換，降低上線衝擊。"
+          }
+        ]
+      };
+    }
+
+    let state = loadState();
+    let filters = {
+      search: "",
+      phase: "ALL",
+      rag: "ALL",
+      sort: "order"
+    };
+    let collapsedPhases = new Set();
+    let editingTaskId = null;
+    let conflictDismissed = false;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.tasks)) {
+            return {
+              projectTitle: parsed.projectTitle || "未命名專案",
+              scale: parsed.scale || "day",
+              dayWidth: Number(parsed.dayWidth) || 36,
+              viewStart: parsed.viewStart || addDaysISO(todayISO(), -7),
+              viewEnd: parsed.viewEnd || addDaysISO(todayISO(), 35),
+              tasks: parsed.tasks
+            };
+          }
+        }
+      } catch (e) {
+        console.warn("Load state failed:", e);
+      }
+      return createSampleData();
+    }
+
+    function saveState(showToastMsg = false) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        const el = document.getElementById("saveStatus");
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        const ss = String(now.getSeconds()).padStart(2, "0");
+        el.textContent = `已自動儲存 (${hh}:${mm}:${ss})`;
+        if (showToastMsg) showToast("已儲存變更");
+      } catch (e) {
+        showToast("本機儲存空間不足或受限");
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+
+    function isTaskOverdue(task) {
+      return task.rag !== "DONE" && task.progress < 100 && task.end < todayISO();
+    }
+
+    function ragLabel(rag) {
+      switch (rag) {
+        case "GREEN": return "🟢 綠燈";
+        case "AMBER": return "🟡 黃燈";
+        case "RED": return "🔴 紅燈";
+        case "DONE": return "🔵 完成";
+        default: return rag;
+      }
+    }
+
+    function ragClass(rag) {
+      switch (rag) {
+        case "GREEN": return "rag-green";
+        case "AMBER": return "rag-amber";
+        case "RED": return "rag-red";
+        case "DONE": return "rag-done";
+        default: return "rag-green";
+      }
+    }
+
+    function cycleRag(current) {
+      const order = ["GREEN", "AMBER", "RED", "DONE"];
+      const idx = order.indexOf(current);
+      return order[(idx + 1) % order.length];
+    }
+
+    function computeConflicts(tasks) {
+      const map = new Map(tasks.map(t => [t.id, t]));
+      const issues = [];
+      for (const t of tasks) {
+        if (!t.predecessorId) continue;
+        const pred = map.get(t.predecessorId);
+        if (!pred) continue;
+        if (t.start <= pred.end && t.rag !== "DONE") {
+          issues.push(`「${t.name}」開始日（${formatShortDate(t.start)}）早於或同於前置任務「${pred.name}」結束日（${formatShortDate(pred.end)}）`);
+        }
+        if (pred.rag === "RED" && t.rag !== "DONE") {
+          issues.push(`前置任務「${pred.name}」目前為紅燈警示，可能影響後續「${t.name}」`);
+        }
+      }
+      return issues;
+    }
+
+    function getFilteredAndSortedTasks() {
+      const q = filters.search.trim().toLowerCase();
+      let list = state.tasks.filter(t => {
+        if (filters.phase !== "ALL" && (t.phase || "未分類階段") !== filters.phase) return false;
+        if (filters.rag === "OVERDUE") {
+          if (!isTaskOverdue(t)) return false;
+        } else if (filters.rag !== "ALL" && t.rag !== filters.rag) {
+          return false;
+        }
+        if (q) {
+          const hay = `${t.name} ${t.assignee || ""} ${t.phase || ""} ${t.notes || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const ragRank = { RED: 0, AMBER: 1, GREEN: 2, DONE: 3 };
+      if (filters.sort === "startAsc") {
+        list.sort((a, b) => a.start.localeCompare(b.start));
+      } else if (filters.sort === "endAsc") {
+        list.sort((a, b) => a.end.localeCompare(b.end));
+      } else if (filters.sort === "ragPriority") {
+        list.sort((a, b) => (ragRank[a.rag] ?? 9) - (ragRank[b.rag] ?? 9) || a.start.localeCompare(b.start));
+      } else if (filters.sort === "progressAsc") {
+        list.sort((a, b) => a.progress - b.progress);
+      }
+      return list;
+    }
+
+    function renderKPIs() {
+      const tasks = state.tasks;
+      const total = tasks.length;
+      const milestones = tasks.filter(t => t.milestone).length;
+      const green = tasks.filter(t => t.rag === "GREEN").length;
+      const amber = tasks.filter(t => t.rag === "AMBER").length;
+      const red = tasks.filter(t => t.rag === "RED").length;
+      const done = tasks.filter(t => t.rag === "DONE").length;
+      const overdue = tasks.filter(isTaskOverdue).length;
+      const avgProg = total ? Math.round(tasks.reduce((acc, t) => acc + (Number(t.progress) || 0), 0) / total) : 0;
+
+      document.getElementById("kpiTotal").textContent = total;
+      document.getElementById("kpiMilestones").textContent = `含 ${milestones} 個里程碑`;
+      document.getElementById("kpiGreen").textContent = green;
+      document.getElementById("kpiAmber").textContent = amber;
+      document.getElementById("kpiRed").textContent = red;
+      document.getElementById("kpiDone").textContent = done;
+      document.getElementById("kpiOverdue").textContent = overdue;
+      document.getElementById("kpiAvgProgress").textContent = `平均完成度 ${avgProg}%`;
+
+      document.querySelectorAll(".kpi-card").forEach(card => {
+        card.classList.toggle("active-filter", card.dataset.filterRag === filters.rag);
+      });
+    }
+
+    function renderPhaseOptions() {
+      const select = document.getElementById("phaseFilter");
+      const current = select.value;
+      const phases = Array.from(new Set(state.tasks.map(t => t.phase || "未分類階段")));
+      select.innerHTML = `<option value="ALL">所有階段 (Phase)</option>` +
+        phases.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join("");
+      if (phases.includes(current)) {
+        select.value = current;
+      } else {
+        select.value = "ALL";
+        filters.phase = "ALL";
+      }
+    }
+
+    function renderConflicts() {
+      const banner = document.getElementById("conflictBanner");
+      const textEl = document.getElementById("conflictListText");
+      const issues = computeConflicts(state.tasks);
+      if (issues.length === 0 || conflictDismissed) {
+        banner.classList.remove("visible");
+        return;
+      }
+      textEl.innerHTML = `<strong>⚠️ 排程與相依性提醒（共 ${issues.length} 項）：</strong><br>` +
+        issues.slice(0, 4).map(x => `• ${escapeHtml(x)}`).join("<br>") +
+        (issues.length > 4 ? `<br>• ...還有 ${issues.length - 4} 項提醒` : "");
+      banner.classList.add("visible");
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function renderAll() {
+      document.getElementById("projectTitleInput").value = state.projectTitle;
+      document.querySelectorAll("#scaleSegmented button").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.scale === state.scale);
+      });
+      document.getElementById("zoomLabel").textContent = `${state.dayWidth}px/天`;
+      document.getElementById("ragFilter").value = filters.rag;
+      document.getElementById("sortSelect").value = filters.sort;
+      document.getElementById("searchInput").value = filters.search;
+
+      renderPhaseOptions();
+      renderKPIs();
+      renderConflicts();
+      renderGantt();
+    }
+
+    function renderGantt() {
+      const leftContainer = document.getElementById("leftRowsContainer");
+      const rightContainer = document.getElementById("rightRowsContainer");
+      const topTier = document.getElementById("topTier");
+      const bottomTier = document.getElementById("bottomTier");
+      const gridBgLayer = document.getElementById("gridBgLayer");
+      const canvas = document.getElementById("timelineCanvas");
+      const depSvg = document.getElementById("depSvg");
+
+      if (diffDaysISO(state.viewStart, state.viewEnd) < 7) {
+        state.viewEnd = addDaysISO(state.viewStart, 14);
+      }
+
+      const totalDays = diffDaysISO(state.viewStart, state.viewEnd) + 1;
+      const dayW = state.dayWidth;
+      const totalWidth = totalDays * dayW;
+
+      canvas.style.width = `${totalWidth}px`;
+      topTier.style.width = `${totalWidth}px`;
+      bottomTier.style.width = `${totalWidth}px`;
+
+      // Build dates array
+      const dates = [];
+      for (let i = 0; i < totalDays; i++) {
+        dates.push(addDaysISO(state.viewStart, i));
+      }
+
+      const todayStr = todayISO();
+
+      // Top & Bottom headers based on scale
+      topTier.innerHTML = "";
+      bottomTier.innerHTML = "";
+      gridBgLayer.innerHTML = "";
+
+      if (state.scale === "day") {
+        // Top tier: group by YYYY-MM
+        let monthStartIdx = 0;
+        while (monthStartIdx < totalDays) {
+          const ym = dates[monthStartIdx].slice(0, 7);
+          let endIdx = monthStartIdx;
+          while (endIdx < totalDays && dates[endIdx].slice(0, 7) === ym) endIdx++;
+          const [y, m] = ym.split("-");
+          const div = document.createElement("div");
+          div.className = "top-tier-cell";
+          div.style.left = `${monthStartIdx * dayW}px`;
+          div.style.width = `${(endIdx - monthStartIdx) * dayW}px`;
+          div.textContent = `${y} 年 ${Number(m)} 月`;
+          topTier.appendChild(div);
+          monthStartIdx = endIdx;
+        }
+
+        dates.forEach((iso, idx) => {
+          const wknd = isWeekendISO(iso);
+          const isToday = iso === todayStr;
+          const cell = document.createElement("div");
+          cell.className = `bottom-tier-cell ${wknd ? "weekend" : ""} ${isToday ? "today-col" : ""}`;
+          cell.style.left = `${idx * dayW}px`;
+          cell.style.width = `${dayW}px`;
+          cell.textContent = dayW >= 28 ? `${Number(iso.slice(8, 10))}` : "";
+          cell.title = iso;
+          bottomTier.appendChild(cell);
+
+          const bgCol = document.createElement("div");
+          bgCol.className = `grid-col-bg ${wknd ? "weekend" : ""}`;
+          bgCol.style.left = `${idx * dayW}px`;
+          bgCol.style.width = `${dayW}px`;
+          gridBgLayer.appendChild(bgCol);
+        });
+      } else if (state.scale === "week") {
+        let monthStartIdx = 0;
+        while (monthStartIdx < totalDays) {
+          const ym = dates[monthStartIdx].slice(0, 7);
+          let endIdx = monthStartIdx;
+          while (endIdx < totalDays && dates[endIdx].slice(0, 7) === ym) endIdx++;
+          const [y, m] = ym.split("-");
+          const div = document.createElement("div");
+          div.className = "top-tier-cell";
+          div.style.left = `${monthStartIdx * dayW}px`;
+          div.style.width = `${(endIdx - monthStartIdx) * dayW}px`;
+          div.textContent = `${y} 年 ${Number(m)} 月`;
+          topTier.appendChild(div);
+          monthStartIdx = endIdx;
+        }
+
+        for (let i = 0; i < totalDays; i += 7) {
+          const span = Math.min(7, totalDays - i);
+          const cell = document.createElement("div");
+          cell.className = "bottom-tier-cell";
+          cell.style.left = `${i * dayW}px`;
+          cell.style.width = `${span * dayW}px`;
+          cell.textContent = `W ${formatShortDate(dates[i])}`;
+          bottomTier.appendChild(cell);
+        }
+
+        dates.forEach((iso, idx) => {
+          const bgCol = document.createElement("div");
+          bgCol.className = `grid-col-bg ${isWeekendISO(iso) ? "weekend" : ""}`;
+          bgCol.style.left = `${idx * dayW}px`;
+          bgCol.style.width = `${dayW}px`;
+          gridBgLayer.appendChild(bgCol);
+        });
+      } else {
+        // month scale
+        let yearStartIdx = 0;
+        while (yearStartIdx < totalDays) {
+          const yr = dates[yearStartIdx].slice(0, 4);
+          let endIdx = yearStartIdx;
+          while (endIdx < totalDays && dates[endIdx].slice(0, 4) === yr) endIdx++;
+          const div = document.createElement("div");
+          div.className = "top-tier-cell";
+          div.style.left = `${yearStartIdx * dayW}px`;
+          div.style.width = `${(endIdx - yearStartIdx) * dayW}px`;
+          div.textContent = `${yr} 年`;
+          topTier.appendChild(div);
+          yearStartIdx = endIdx;
+        }
+
+        let mStart = 0;
+        while (mStart < totalDays) {
+          const ym = dates[mStart].slice(0, 7);
+          let mEnd = mStart;
+          while (mEnd < totalDays && dates[mEnd].slice(0, 7) === ym) mEnd++;
+          const cell = document.createElement("div");
+          cell.className = "bottom-tier-cell";
+          cell.style.left = `${mStart * dayW}px`;
+          cell.style.width = `${(mEnd - mStart) * dayW}px`;
+          cell.textContent = `${Number(ym.slice(5, 7))} 月`;
+          bottomTier.appendChild(cell);
+          mStart = mEnd;
+        }
+
+        dates.forEach((iso, idx) => {
+          const bgCol = document.createElement("div");
+          bgCol.className = "grid-col-bg";
+          bgCol.style.left = `${idx * dayW}px`;
+          bgCol.style.width = `${dayW}px`;
+          gridBgLayer.appendChild(bgCol);
+        });
+      }
+
+      // Today vertical marker
+      const todayOffset = diffDaysISO(state.viewStart, todayStr);
+      if (todayOffset >= 0 && todayOffset < totalDays) {
+        const line = document.createElement("div");
+        line.className = "today-line";
+        line.style.left = `${todayOffset * dayW + dayW / 2}px`;
+        const tag = document.createElement("div");
+        tag.className = "today-tag";
+        tag.textContent = "今天";
+        line.appendChild(tag);
+        gridBgLayer.appendChild(line);
+      }
+
+      const filteredTasks = getFilteredAndSortedTasks();
+      leftContainer.innerHTML = "";
+      rightContainer.innerHTML = "";
+
+      if (filteredTasks.length === 0) {
+        leftContainer.innerHTML = `<div class="empty-state">目前沒有符合條件的任務。<br>可按「＋ 新增任務」或「載入範例」。</div>`;
+        rightContainer.innerHTML = `<div class="empty-state">無甘特圖排程資料</div>`;
+        depSvg.innerHTML = "";
+        return;
+      }
+
+      // Group by phase preserving order
+      const groups = [];
+      const groupMap = new Map();
+      for (const t of filteredTasks) {
+        const p = t.phase || "未分類階段";
+        if (!groupMap.has(p)) {
+          groupMap.set(p, []);
+          groups.push(p);
+        }
+        groupMap.get(p).push(t);
+      }
+
+      const taskRowCenterY = new Map();
+      const taskBarCoords = new Map();
+      let currentY = 0;
+
+      for (const phaseName of groups) {
+        const phaseTasks = groupMap.get(phaseName);
+        const isCollapsed = collapsedPhases.has(phaseName);
+
+        const pLeft = document.createElement("div");
+        pLeft.className = "phase-row";
+        pLeft.innerHTML = `<span>${isCollapsed ? "▸" : "▾"} ${escapeHtml(phaseName)} (${phaseTasks.length})</span>`;
+        pLeft.addEventListener("click", () => {
+          if (collapsedPhases.has(phaseName)) collapsedPhases.delete(phaseName);
+          else collapsedPhases.add(phaseName);
+          renderGantt();
+        });
+        leftContainer.appendChild(pLeft);
+
+        const pRight = document.createElement("div");
+        pRight.className = "phase-band-right";
+        rightContainer.appendChild(pRight);
+
+        currentY += 34;
+
+        if (isCollapsed) continue;
+
+        for (const task of phaseTasks) {
+          const overdue = isTaskOverdue(task);
+          const rowLeft = document.createElement("div");
+          rowLeft.className = "task-row-left";
+
+          const dateSpanStr = task.milestone
+            ? `${formatShortDate(task.start)} ◆`
+            : `${formatShortDate(task.start)} ~ ${formatShortDate(task.end)} · ${task.progress}%`;
+
+          rowLeft.innerHTML = `
+            <div class="task-title-cell" title="${escapeHtml(task.name)}${task.notes ? "｜備註：" + escapeHtml(task.notes) : ""}">
+              <div class="task-name-line">
+                ${task.milestone ? `<span class="milestone-diamond">◆</span>` : ""}
+                <span>${escapeHtml(task.name)}</span>
+                ${overdue ? `<span style="color:var(--red); font-size:11px; font-weight:700;">[逾期]</span>` : ""}
+              </div>
+              <div class="task-meta-line">${dateSpanStr}</div>
+            </div>
+            <div class="assignee-cell" title="${escapeHtml(task.assignee || "未指派")}">${escapeHtml(task.assignee || "—")}</div>
+            <div>
+              <span class="rag-pill ${ragClass(task.rag)}" data-cycle-id="${task.id}" title="點擊切換燈號">${ragLabel(task.rag)}</span>
+            </div>
+            <div class="row-actions">
+              <button class="icon-btn" data-edit-id="${task.id}" title="編輯任務">✎</button>
+              <button class="icon-btn del" data-del-id="${task.id}" title="刪除任務">🗑</button>
+            </div>
+          `;
+          leftContainer.appendChild(rowLeft);
+
+          // Right lane
+          const laneRight = document.createElement("div");
+          laneRight.className = "task-lane-right";
+
+          const startOffset = diffDaysISO(state.viewStart, task.start);
+          const spanDays = Math.max(1, diffDaysISO(task.start, task.end) + 1);
+          const leftPx = startOffset * dayW;
+          const widthPx = spanDays * dayW;
+
+          if (task.milestone) {
+            const node = document.createElement("div");
+            node.className = `milestone-node ${ragClass(task.rag)}`;
+            node.style.left = `${leftPx + dayW / 2 - 12}px`;
+            node.title = `里程碑：${task.name} (${task.start})`;
+            attachDragBehavior(node, task, "move", dayW);
+
+            const mLabel = document.createElement("span");
+            mLabel.className = "milestone-label";
+            mLabel.style.left = `${leftPx + dayW / 2 + 18}px`;
+            mLabel.textContent = `${task.name}`;
+
+            laneRight.appendChild(node);
+            laneRight.appendChild(mLabel);
+
+            taskBarCoords.set(task.id, {
+              left: leftPx + dayW / 2,
+              right: leftPx + dayW / 2
+            });
+          } else {
+            const bar = document.createElement("div");
+            bar.className = `gantt-bar ${ragClass(task.rag)}`;
+            bar.style.left = `${leftPx + 2}px`;
+            bar.style.width = `${Math.max(16, widthPx - 4)}px`;
+            bar.title = `${task.name} (${task.start} ~ ${task.end}，完成度 ${task.progress}%)`;
+
+            const progFill = document.createElement("div");
+            progFill.className = "gantt-bar-progress";
+            progFill.style.width = `${Math.max(0, Math.min(100, Number(task.progress) || 0))}%`;
+
+            const label = document.createElement("span");
+            label.className = "gantt-bar-label";
+            label.textContent = `${task.name} (${task.progress}%)`;
+
+            const leftHandle = document.createElement("div");
+            leftHandle.className = "resize-handle left";
+            attachDragBehavior(leftHandle, task, "resize-left", dayW);
+
+            const rightHandle = document.createElement("div");
+            rightHandle.className = "resize-handle right";
+            attachDragBehavior(rightHandle, task, "resize-right", dayW);
+
+            attachDragBehavior(bar, task, "move", dayW);
+
+            bar.appendChild(progFill);
+            bar.appendChild(label);
+            bar.appendChild(leftHandle);
+            bar.appendChild(rightHandle);
+            laneRight.appendChild(bar);
+
+            taskBarCoords.set(task.id, {
+              left: leftPx + 2,
+              right: leftPx + Math.max(16, widthPx - 4)
+            });
+          }
+
+          rightContainer.appendChild(laneRight);
+          taskRowCenterY.set(task.id, currentY + 23);
+          currentY += 46;
+        }
+      }
+
+      // Bind left row events
+      leftContainer.querySelectorAll("[data-cycle-id]").forEach(pill => {
+        pill.addEventListener("click", (e) => {
+          e.stopPropagation();
+          const id = pill.dataset.cycleId;
+          const t = state.tasks.find(item => item.id === id);
+          if (t) {
+            t.rag = cycleRag(t.rag);
+            if (t.rag === "DONE" && t.progress < 100) t.progress = 100;
+            saveState();
+            renderAll();
+          }
+        });
+      });
+
+      leftContainer.querySelectorAll("[data-edit-id]").forEach(btn => {
+        btn.addEventListener("click", () => openTaskModal(btn.dataset.editId));
+      });
+
+      leftContainer.querySelectorAll("[data-del-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.delId;
+          const t = state.tasks.find(item => item.id === id);
+          if (!t) return;
+          if (confirm(`確定要刪除任務「${t.name}」嗎？`)) {
+            state.tasks = state.tasks.filter(item => item.id !== id);
+            state.tasks.forEach(item => {
+              if (item.predecessorId === id) item.predecessorId = "";
+            });
+            saveState(true);
+            renderAll();
+          }
+        });
+      });
+
+      // Draw dependency arrows in SVG
+      const gridBodyHeight = Math.max(currentY, 120);
+      depSvg.setAttribute("width", totalWidth);
+      depSvg.setAttribute("height", gridBodyHeight);
+      depSvg.innerHTML = `
+        <defs>
+          <marker id="arrowHead" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+            <polygon points="0 0, 7 3.5, 0 7" fill="#64748b" />
+          </marker>
+        </defs>
+      `;
+
+      for (const task of filteredTasks) {
+        if (!task.predecessorId) continue;
+        const fromCoords = taskBarCoords.get(task.predecessorId);
+        const toCoords = taskBarCoords.get(task.id);
+        const fromY = taskRowCenterY.get(task.predecessorId);
+        const toY = taskRowCenterY.get(task.id);
+        if (!fromCoords || !toCoords || fromY === undefined || toY === undefined) continue;
+
+        const x1 = fromCoords.right;
+        const y1 = fromY;
+        const x2 = toCoords.left;
+        const y2 = toY;
+        const midX = x1 + 14;
+
+        const d = x2 > x1 + 18
+          ? `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`
+          : `M ${x1} ${y1} L ${x1 + 10} ${y1} L ${x1 + 10} ${y1 + (y2 >= y1 ? 18 : -18)} L ${x2 - 10} ${y1 + (y2 >= y1 ? 18 : -18)} L ${x2 - 10} ${y2} L ${x2} ${y2}`;
+
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", d);
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", "#64748b");
+        path.setAttribute("stroke-width", "1.5");
+        path.setAttribute("stroke-dasharray", "3,2");
+        path.setAttribute("marker-end", "url(#arrowHead)");
+        depSvg.appendChild(path);
+      }
+    }
+
+    function attachDragBehavior(el, task, mode, dayW) {
+      el.addEventListener("mousedown", (e) => {
+        if (e.button !== 0) return;
+        e.stopPropagation();
+        const startX = e.clientX;
+        const origStart = task.start;
+        const origEnd = task.end;
+        let moved = false;
+
+        const onMove = (moveEvt) => {
+          const dx = moveEvt.clientX - startX;
+          if (Math.abs(dx) > 3) moved = true;
+          const deltaDays = Math.round(dx / dayW);
+
+          if (mode === "move") {
+            task.start = addDaysISO(origStart, deltaDays);
+            task.end = addDaysISO(origEnd, deltaDays);
+          } else if (mode === "resize-left") {
+            const candidateStart = addDaysISO(origStart, deltaDays);
+            if (candidateStart <= origEnd) {
+              task.start = candidateStart;
+            }
+          } else if (mode === "resize-right") {
+            const candidateEnd = addDaysISO(origEnd, deltaDays);
+            if (candidateEnd >= origStart) {
+              task.end = candidateEnd;
+            }
+          }
+          renderGantt();
+        };
+
+        const onUp = () => {
+          window.removeEventListener("mousemove", onMove);
+          window.removeEventListener("mouseup", onUp);
+          if (moved) {
+            saveState();
+            renderKPIs();
+            renderConflicts();
+            showToast(`已更新「${task.name}」排程：${task.start} ~ ${task.end}`);
+          } else if (mode === "move") {
+            openTaskModal(task.id);
+          }
+        };
+
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      });
+    }
+
+    // Modal & Form logic
+    function openTaskModal(taskId = null) {
+      editingTaskId = taskId;
+      const modal = document.getElementById("taskModal");
+      const titleEl = document.getElementById("taskModalTitle");
+      const predSelect = document.getElementById("taskPredecessor");
+
+      predSelect.innerHTML = `<option value="">無前置任務</option>` +
+        state.tasks
+          .filter(t => t.id !== taskId)
+          .map(t => `<option value="${t.id}">${escapeHtml(t.name)} (${t.end})</option>`)
+          .join("");
+
+      if (taskId) {
+        const t = state.tasks.find(item => item.id === taskId);
+        if (!t) return;
+        titleEl.textContent = "編輯任務項目";
+        document.getElementById("taskName").value = t.name;
+        document.getElementById("taskPhase").value = t.phase || "";
+        document.getElementById("taskAssignee").value = t.assignee || "";
+        document.getElementById("taskStart").value = t.start;
+        document.getElementById("taskEnd").value = t.end;
+        document.getElementById("taskRag").value = t.rag;
+        document.getElementById("taskProgress").value = t.progress;
+        document.getElementById("progressValueLabel").textContent = `${t.progress}%`;
+        document.getElementById("taskPredecessor").value = t.predecessorId || "";
+        document.getElementById("taskMilestone").checked = Boolean(t.milestone);
+        document.getElementById("taskNotes").value = t.notes || "";
+      } else {
+        titleEl.textContent = "新增任務項目";
+        const base = todayISO();
+        document.getElementById("taskName").value = "";
+        document.getElementById("taskPhase").value = filters.phase !== "ALL" ? filters.phase : "02. 核心開發";
+        document.getElementById("taskAssignee").value = "";
+        document.getElementById("taskStart").value = base;
+        document.getElementById("taskEnd").value = addDaysISO(base, 5);
+        document.getElementById("taskRag").value = "GREEN";
+        document.getElementById("taskProgress").value = 0;
+        document.getElementById("progressValueLabel").textContent = "0%";
+        document.getElementById("taskPredecessor").value = "";
+        document.getElementById("taskMilestone").checked = false;
+        document.getElementById("taskNotes").value = "";
+      }
+
+      modal.classList.add("open");
+      setTimeout(() => document.getElementById("taskName").focus(), 40);
+    }
+
+    function closeTaskModal() {
+      document.getElementById("taskModal").classList.remove("open");
+      editingTaskId = null;
+    }
+
+    document.getElementById("taskProgress").addEventListener("input", (e) => {
+      document.getElementById("progressValueLabel").textContent = `${e.target.value}%`;
+    });
+
+    document.getElementById("taskMilestone").addEventListener("change", (e) => {
+      if (e.target.checked) {
+        const s = document.getElementById("taskStart").value;
+        if (s) document.getElementById("taskEnd").value = s;
+      }
+    });
+
+    document.getElementById("taskForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("taskName").value.trim();
+      const phase = document.getElementById("taskPhase").value.trim() || "未分類階段";
+      const assignee = document.getElementById("taskAssignee").value.trim();
+      const start = document.getElementById("taskStart").value;
+      let end = document.getElementById("taskEnd").value;
+      const rag = document.getElementById("taskRag").value;
+      const progress = Number(document.getElementById("taskProgress").value) || 0;
+      const predecessorId = document.getElementById("taskPredecessor").value;
+      const milestone = document.getElementById("taskMilestone").checked;
+      const notes = document.getElementById("taskNotes").value.trim();
+
+      if (!name || !start || !end) return;
+      if (milestone) end = start;
+      if (end < start) {
+        showToast("結束日期不能早於開始日期");
+        return;
+      }
+
+      if (editingTaskId) {
+        const idx = state.tasks.findIndex(t => t.id === editingTaskId);
+        if (idx !== -1) {
+          state.tasks[idx] = {
+            ...state.tasks[idx],
+            name, phase, assignee, start, end, rag, progress, predecessorId, milestone, notes
+          };
+        }
+      } else {
+        state.tasks.push({
+          id: "t-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+          name, phase, assignee, start, end, rag, progress, predecessorId, milestone, notes
+        });
+      }
+
+      // Auto expand timeline if needed
+      if (start < state.viewStart) state.viewStart = addDaysISO(start, -3);
+      if (end > state.viewEnd) state.viewEnd = addDaysISO(end, 7);
+
+      saveState(true);
+      closeTaskModal();
+      renderAll();
+    });
+
+    // Weekly Report generator
+    function buildWeeklyReport() {
+      const tasks = state.tasks;
+      const total = tasks.length;
+      const green = tasks.filter(t => t.rag === "GREEN");
+      const amber = tasks.filter(t => t.rag === "AMBER");
+      const red = tasks.filter(t => t.rag === "RED");
+      const done = tasks.filter(t => t.rag === "DONE");
+      const overdue = tasks.filter(isTaskOverdue);
+      const avgProg = total ? Math.round(tasks.reduce((s, t) => s + (Number(t.progress) || 0), 0) / total) : 0;
+
+      const lines = [
+        `【專案進度週報】${state.projectTitle}`,
+        `產出日期：${todayISO()}`,
+        `整體概況：共 ${total} 項任務｜平均完成度 ${avgProg}%｜🟢綠燈 ${green.length}｜🟡黃燈 ${amber.length}｜🔴紅燈 ${red.length}｜🔵已完成 ${done.length}｜⚠️逾期 ${overdue.length}`,
+        ""
+      ];
+
+      if (red.length > 0) {
+        lines.push("🔴 紅燈警示項目（需重點關注 / 協助）：");
+        red.forEach(t => {
+          lines.push(`  - [${t.phase || "未分類"}] ${t.name}（負責人：${t.assignee || "未指派"}，截止：${t.end}，完成度 ${t.progress}%）${t.notes ? "｜原因/說明：" + t.notes : ""}`);
+        });
+        lines.push("");
+      }
+
+      if (amber.length > 0) {
+        lines.push("🟡 黃燈留意項目（潛在風險）：");
+        amber.forEach(t => {
+          lines.push(`  - [${t.phase || "未分類"}] ${t.name}（負責人：${t.assignee || "未指派"}，截止：${t.end}，完成度 ${t.progress}%）${t.notes ? "｜說明：" + t.notes : ""}`);
+        });
+        lines.push("");
+      }
+
+      if (overdue.length > 0) {
+        lines.push("⚠️ 逾期未完成項目：");
+        overdue.forEach(t => {
+          lines.push(`  - ${t.name}（原定結束：${t.end}，負責人：${t.assignee || "未指派"}，完成度 ${t.progress}%）`);
+        });
+        lines.push("");
+      }
+
+      if (green.length > 0) {
+        lines.push("🟢 綠燈順利推進中：");
+        green.forEach(t => {
+          lines.push(`  - [${t.phase || "未分類"}] ${t.name}（${t.start} ~ ${t.end}，負責人：${t.assignee || "未指派"}，完成度 ${t.progress}%）`);
+        });
+        lines.push("");
+      }
+
+      if (done.length > 0) {
+        lines.push("🔵 已完成項目：");
+        done.forEach(t => {
+          lines.push(`  - ${t.name}（${t.assignee || "未指派"}）`);
+        });
+      }
+
+      return lines.join("
+").trim();
+    }
+
+    // Download Gantt Chart as PNG
+    async function downloadGanttPng() {
+      const btn = document.getElementById("downloadPngBtn");
+      const rightPane = document.getElementById("rightPane");
+      const captureArea = document.getElementById("ganttCaptureArea");
+
+      if (typeof html2canvas !== "function") {
+        showToast("無法載入 html2canvas 套件，請改用瀏覽器列印存成 PDF 或截圖");
+        return;
+      }
+
+      const prevOverflow = rightPane.style.overflow;
+      const prevWidth = captureArea.style.width;
+      const neededWidth = document.getElementById("leftPane").offsetWidth + document.getElementById("timelineCanvas").offsetWidth;
+
+      btn.disabled = true;
+      btn.textContent = "⏳ 產生圖片中...";
+
+      try {
+        rightPane.style.overflow = "visible";
+        captureArea.style.width = `${Math.max(neededWidth, captureArea.offsetWidth)}px`;
+
+        const canvasImg = await html2canvas(captureArea, {
+          backgroundColor: "#ffffff",
+          scale: 2,
+          useCORS: true,
+          logging: false
+        });
+
+        const safeTitle = (state.projectTitle || "gantt-chart").replace(/[\/:*?"<>|]+/g, "_");
+        const link = document.createElement("a");
+        link.download = `${safeTitle}_${todayISO()}.png`;
+        link.href = canvasImg.toDataURL("image/png");
+        link.click();
+        showToast("已下載甘特圖 PNG 圖片");
+      } catch (err) {
+        console.error("PNG export failed:", err);
+        showToast("匯出圖片失敗，建議改用列印存為 PDF 或螢幕截圖");
+      } finally {
+        rightPane.style.overflow = prevOverflow;
+        captureArea.style.width = prevWidth;
+        btn.disabled = false;
+        btn.textContent = "🖼️ 下載甘特圖 (PNG)";
+      }
+    }
+
+    // Export / Import CSV & JSON
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(state.projectTitle || "project").replace(/[\/:*?"<>|]+/g, "_")}_${todayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("已匯出 JSON 備份檔");
+    }
+
+    function exportCSV() {
+      const headers = ["ID", "階段", "任務名稱", "負責人", "開始日期", "結束日期", "燈號", "完成度(%)", "里程碑", "前置任務ID", "備註"];
+      const rows = state.tasks.map(t => [
+        t.id,
+        t.phase || "",
+        t.name,
+        t.assignee || "",
+        t.start,
+        t.end,
+        t.rag,
+        t.progress,
+        t.milestone ? "是" : "否",
+        t.predecessorId || "",
+        t.notes || ""
+      ]);
+      const csvContent = "﻿" + [headers, ...rows]
+        .map(r => r.map(val => `"${String(val).replace(/"/g, '""')}"`).join(","))
+        .join("
+");
+
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(state.projectTitle || "project").replace(/[\/:*?"<>|]+/g, "_")}_${todayISO()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("已匯出 CSV 報表");
+    }
+
+    function handleImportFile(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const text = String(e.target.result || "");
+        if (file.name.toLowerCase().endsWith(".json")) {
+          try {
+            const parsed = JSON.parse(text);
+            if (!Array.isArray(parsed.tasks)) throw new Error("Missing tasks");
+            state = {
+              projectTitle: parsed.projectTitle || state.projectTitle,
+              scale: parsed.scale || state.scale,
+              dayWidth: Number(parsed.dayWidth) || state.dayWidth,
+              viewStart: parsed.viewStart || state.viewStart,
+              viewEnd: parsed.viewEnd || state.viewEnd,
+              tasks: parsed.tasks
+            };
+            saveState(true);
+            renderAll();
+          } catch {
+            showToast("JSON 格式不正確，無法匯入");
+          }
+        } else {
+          // Simple CSV parser
+          const lines = text.replace(/^﻿/, "").split(/?
+/).filter(l => l.trim());
+          if (lines.length < 2) {
+            showToast("CSV 內容不足");
+            return;
+          }
+          const parsedTasks = [];
+          for (let i = 1; i < lines.length; i++) {
+            const cols = parseCsvLine(lines[i]);
+            if (cols.length < 6) continue;
+            const ragRaw = (cols[6] || "GREEN").toUpperCase();
+            const rag = ["GREEN", "AMBER", "RED", "DONE"].includes(ragRaw) ? ragRaw : "GREEN";
+            parsedTasks.push({
+              id: cols[0] || `t-imp-${i}`,
+              phase: cols[1] || "未分類階段",
+              name: cols[2] || `未命名任務 ${i}`,
+              assignee: cols[3] || "",
+              start: cols[4] || todayISO(),
+              end: cols[5] || todayISO(),
+              rag,
+              progress: Math.max(0, Math.min(100, Number(cols[7]) || 0)),
+              milestone: cols[8] === "是" || cols[8] === "true",
+              predecessorId: cols[9] || "",
+              notes: cols[10] || ""
+            });
+          }
+          if (parsedTasks.length === 0) {
+            showToast("找不到可匯入的任務列");
+            return;
+          }
+          state.tasks = parsedTasks;
+          saveState(true);
+          renderAll();
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function parseCsvLine(line) {
+      const result = [];
+      let cur = "";
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQuotes) {
+          if (ch === '"' && line[i + 1] === '"') {
+            cur += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            cur += ch;
+          }
+        } else {
+          if (ch === '"') inQuotes = true;
+          else if (ch === ",") {
+            result.push(cur);
+            cur = "";
+          } else cur += ch;
+        }
+      }
+      result.push(cur);
+      return result;
+    }
+
+    // Event Listeners
+    document.getElementById("projectTitleInput").addEventListener("change", (e) => {
+      state.projectTitle = e.target.value.trim() || "未命名專案";
+      saveState(true);
+    });
+
+    document.getElementById("addTaskBtn").addEventListener("click", () => openTaskModal(null));
+    document.getElementById("closeTaskModalBtn").addEventListener("click", closeTaskModal);
+    document.getElementById("cancelTaskModalBtn").addEventListener("click", closeTaskModal);
+
+    document.getElementById("reportBtn").addEventListener("click", () => {
+      document.getElementById("reportTextarea").value = buildWeeklyReport();
+      document.getElementById("reportModal").classList.add("open");
+    });
+    document.getElementById("closeReportModalBtn").addEventListener("click", () => {
+      document.getElementById("reportModal").classList.remove("open");
+    });
+    document.getElementById("closeReportModalBtn2").addEventListener("click", () => {
+      document.getElementById("reportModal").classList.remove("open");
+    });
+    document.getElementById("copyReportBtn").addEventListener("click", async () => {
+      const ta = document.getElementById("reportTextarea");
+      try {
+        await navigator.clipboard.writeText(ta.value);
+        showToast("已複製週報摘要至剪貼簿");
+      } catch {
+        ta.select();
+        document.execCommand("copy");
+        showToast("已複製週報摘要");
+      }
+    });
+
+    document.getElementById("downloadPngBtn").addEventListener("click", downloadGanttPng);
+    document.getElementById("exportCsvBtn").addEventListener("click", exportCSV);
+    document.getElementById("exportJsonBtn").addEventListener("click", exportJSON);
+    document.getElementById("importBtn").addEventListener("click", () => {
+      document.getElementById("importFileInput").click();
+    });
+    document.getElementById("importFileInput").addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) {
+        handleImportFile(e.target.files[0]);
+        e.target.value = "";
+      }
+    });
+
+    document.getElementById("loadSampleBtn").addEventListener("click", () => {
+      if (confirm("確定要以內建範例專案覆蓋目前任務清單嗎？")) {
+        state = createSampleData();
+        conflictDismissed = false;
+        saveState(true);
+        renderAll();
+      }
+    });
+
+    document.getElementById("clearAllBtn").addEventListener("click", () => {
+      if (confirm("確定要清空所有任務嗎？此動作會更新本機儲存內容。")) {
+        state.tasks = [];
+        saveState(true);
+        renderAll();
+      }
+    });
+
+    document.getElementById("dismissConflictBtn").addEventListener("click", () => {
+      conflictDismissed = true;
+      renderConflicts();
+    });
+
+    // KPI click filter
+    document.querySelectorAll(".kpi-card").forEach(card => {
+      card.addEventListener("click", () => {
+        const rag = card.dataset.filterRag;
+        filters.rag = filters.rag === rag ? "ALL" : rag;
+        renderAll();
+      });
+    });
+
+    // Filter & Sort inputs
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      filters.search = e.target.value;
+      renderAll();
+    });
+    document.getElementById("phaseFilter").addEventListener("change", (e) => {
+      filters.phase = e.target.value;
+      renderAll();
+    });
+    document.getElementById("ragFilter").addEventListener("change", (e) => {
+      filters.rag = e.target.value;
+      renderAll();
+    });
+    document.getElementById("sortSelect").addEventListener("change", (e) => {
+      filters.sort = e.target.value;
+      renderAll();
+    });
+    document.getElementById("resetFilterBtn").addEventListener("click", () => {
+      filters = { search: "", phase: "ALL", rag: "ALL", sort: "order" };
+      renderAll();
+    });
+
+    // Timeline scale & zoom & navigation
+    document.querySelectorAll("#scaleSegmented button").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.scale = btn.dataset.scale;
+        if (state.scale === "day" && state.dayWidth < 28) state.dayWidth = 36;
+        if (state.scale === "week" && state.dayWidth > 28) state.dayWidth = 20;
+        if (state.scale === "month") state.dayWidth = 10;
+        saveState();
+        renderAll();
+      });
+    });
+
+    document.getElementById("zoomInBtn").addEventListener("click", () => {
+      state.dayWidth = Math.min(80, state.dayWidth + 6);
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById("zoomOutBtn").addEventListener("click", () => {
+      state.dayWidth = Math.max(8, state.dayWidth - 6);
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById("fitRangeBtn").addEventListener("click", () => {
+      if (state.tasks.length === 0) return;
+      let minS = state.tasks[0].start;
+      let maxE = state.tasks[0].end;
+      for (const t of state.tasks) {
+        if (t.start < minS) minS = t.start;
+        if (t.end > maxE) maxE = t.end;
+      }
+      state.viewStart = addDaysISO(minS, -3);
+      state.viewEnd = addDaysISO(maxE, 5);
+      saveState();
+      renderAll();
+      showToast("已自動調整時間軸適配所有任務區間");
+    });
+
+    document.getElementById("prevPeriodBtn").addEventListener("click", () => {
+      const step = state.scale === "month" ? -30 : state.scale === "week" ? -14 : -7;
+      state.viewStart = addDaysISO(state.viewStart, step);
+      state.viewEnd = addDaysISO(state.viewEnd, step);
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById("nextPeriodBtn").addEventListener("click", () => {
+      const step = state.scale === "month" ? 30 : state.scale === "week" ? 14 : 7;
+      state.viewStart = addDaysISO(state.viewStart, step);
+      state.viewEnd = addDaysISO(state.viewEnd, step);
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById("todayBtn").addEventListener("click", () => {
+      const t = todayISO();
+      state.viewStart = addDaysISO(t, -7);
+      state.viewEnd = addDaysISO(t, 35);
+      saveState();
+      renderAll();
+      const offset = Math.max(0, diffDaysISO(state.viewStart, t) - 2);
+      document.getElementById("rightPane").scrollLeft = offset * state.dayWidth;
+    });
+
+    // Initial render
+    renderAll();
+  </script>
+</body>
+</html>
